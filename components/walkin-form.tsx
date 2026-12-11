@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import type { Branch, Profile } from "@/lib/types";
 import { addWalkin, requestWalkinApproval, type WalkinInput } from "@/app/actions/candidates";
 import { todayIst } from "@/lib/dates";
-import { checkWalkin, overAgeNote, type DobRule } from "@/lib/walkin";
+import { ageOn, ageReviewFor, ageReviewNote, checkWalkin, type DobRule } from "@/lib/walkin";
 import { latestDate } from "@/lib/apply-questions";
 import { Field, Flash, Modal, Select } from "./ui";
 
@@ -27,7 +27,9 @@ export function WalkinForm({ me, branches, posts, dobRule, onClose }: { me: Prof
   // Posts open at the chosen store; a store with none open gets its firm's roles (or the full list before 0025).
   const open = posts.byBranch[f.branchId]?.length ? posts.byBranch[f.branchId] : branches.find((b) => b.id === f.branchId)?.roles ?? posts.all;
   const postOptions = f.post && !open.includes(f.post) ? [...open, f.post] : open;
-  const ageNote = overAgeNote(f.dateOfBirth, dobRule, today);
+  const age = /^\d{4}-\d{2}-\d{2}$/.test(f.dateOfBirth ?? "") && (f.dateOfBirth ?? "") <= today ? ageOn(f.dateOfBirth!, today) : null;
+  const review = ageReviewFor(age, dobRule);
+  const ageNote = review && age !== null ? ageReviewNote(age, review, dobRule) : null;
 
   const save = () => {
     const v = checkWalkin(f, dobRule);
@@ -45,8 +47,8 @@ export function WalkinForm({ me, branches, posts, dobRule, onClose }: { me: Prof
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Field label="Applicant name *"><input className="input" value={f.name} onChange={(e) => set("name")(e.target.value)} /></Field>
         <Field label="Mobile number *"><input className="input" type="tel" inputMode="tel" autoComplete="off" maxLength={16} placeholder="10 digits" value={f.mobile} onChange={(e) => set("mobile")(e.target.value)} /></Field>
-        <Field label="Date of birth *"><input type="date" className="input" min={latestDate(100, today)} max={dobRule.minAge ? latestDate(dobRule.minAge, today) : today} value={f.dateOfBirth ?? ""} onChange={(e) => set("dateOfBirth")(e.target.value)} />
-          {ageNote && <span role="status" className="mt-1 block rounded bg-amber-50 px-2 py-1 text-xs font-semibold text-amber-800 ring-1 ring-inset ring-amber-200">⚠ {ageNote} You can still save; HR will see this.</span>}</Field>
+        <Field label="Date of birth *"><input type="date" className="input" min={latestDate(100, today)} max={today} value={f.dateOfBirth ?? ""} onChange={(e) => set("dateOfBirth")(e.target.value)} />
+          {ageNote && <span role="status" className="mt-1 block rounded bg-amber-50 px-2 py-1 text-xs font-semibold text-amber-800 ring-1 ring-inset ring-amber-200">⚠ {ageNote} You can still save. HR will decide before the interview goes ahead.</span>}</Field>
         <Field label="Marital status"><Select value={f.maritalStatus} onChange={set("maritalStatus")} options={["Married", "Unmarried"]} /></Field>
         {me.role === "branch" ? (
           <Field label="Branch"><input className="input bg-slate-50" value={store?.name ?? "Your store"} readOnly aria-readonly /></Field>

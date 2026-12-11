@@ -17,7 +17,7 @@ const base: Candidate = {
   employment_status: null, left_type: null, relieving_date: null, rejection_reason: null, interview_needed: null, details_submitted_at: null,
   source_channel: null, referred_by: null, talent_pool: false, talent_tags: [], offer_response: null, offer_responded_at: null,
   offer_decline_reason: null, confirmation_date: null, confirmation_approved_by: null, confirmation_approved_at: null, last_sms_key: null, last_sms_at: null, employee_code: null, shift_time: null,
-  store_details_at: null, payroll_completed_at: null, payroll_completed_by: null, reapply_review: false, reapply_at: null,
+  store_details_at: null, payroll_completed_at: null, payroll_completed_by: null, reapply_review: false, reapply_at: null, age_review: null, age_at_apply: null, rejected_at: null,
   proposed_basic: null, proposed_allowances: null, salary_status: null, salary_approved_by: null, salary_approved_at: null, aadhaar_check: null,
   created_at: "", updated_at: "",
 };

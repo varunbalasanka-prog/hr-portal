@@ -20,11 +20,11 @@ import { talentSuggestion } from "@/lib/talent";
 
 type Row = { c: Candidate; cat: Categorized; onboarding: OnboardingSubmission | null; /** Another HR's talent pool person: basics only. */ foreign?: boolean };
 
-type Group = "followup" | "completed" | "rejected" | "onboarding" | "today" | "sms" | "reminders" | "confirmations" | "approvals" | "reapply" | "talent";
+type Group = "followup" | "completed" | "rejected" | "onboarding" | "today" | "sms" | "reminders" | "confirmations" | "approvals" | "reapply" | "talent" | "age_review";
 /** A list is a group, optionally narrowed: "followup", "followup.received", "onboarding.docs_received"… */
 type ListKey = string;
 
-const GROUPS: Group[] = ["followup", "completed", "rejected", "onboarding", "today", "sms", "reminders", "confirmations", "approvals", "reapply", "talent"];
+const GROUPS: Group[] = ["followup", "completed", "rejected", "onboarding", "today", "sms", "reminders", "confirmations", "approvals", "reapply", "talent", "age_review"];
 
 const TITLES: Record<Group, { title: string; hint: string }> = {
   today: { title: "Today's work", hint: "Calls and updates due today or overdue, plus tomorrow's interviews and joinings." },
@@ -37,6 +37,7 @@ const TITLES: Record<Group, { title: string; hint: string }> = {
   completed: { title: "Completed", hint: "Joined and payroll done." },
   rejected: { title: "Rejected / dropped", hint: "Closed candidates. Admins can reopen or move them to the Re-Apply folder." },
   talent: { title: "Talent pool", hint: "Good people to call when a job opens, from every HR. Filter by role, store or language, then open one and tap Call for a new opening." },
+  age_review: { title: "Age review", hint: "Applicants under the minimum age or over the upper limit. Nobody calls or interviews them until you open one and tap Allow or Reject. Rejected people get a polite message in SMS to send; age is not mentioned." },
   reapply: { title: "Re-Apply folder", hint: "People who applied again after being rejected or leaving. Decide if HR should call them." },
 };
 
@@ -100,7 +101,7 @@ function inGroup(r: Row, g: Group, admin: boolean, store: boolean): boolean {
   switch (g) {
     case "followup": return r.cat.active;
     case "completed": return cat === "online_joined_list" || cat === "walkin_joined_list";
-    case "rejected": return !r.cat.active && !cat.endsWith("joined_list") && !ONBOARDING_CATEGORIES.includes(cat) && cat !== "reapply";
+    case "rejected": return !r.cat.active && !cat.endsWith("joined_list") && !ONBOARDING_CATEGORIES.includes(cat) && cat !== "reapply" && cat !== "age_review";
     case "onboarding": return onboardingColumn(r.c, r.cat) !== null;
     case "today": return isTodaysWork(r.c, r.cat);
     case "sms": return !!smsItem(r.c, r.cat);
@@ -108,6 +109,7 @@ function inGroup(r: Row, g: Group, admin: boolean, store: boolean): boolean {
     case "reminders": return needsTomorrowReminder(r.c, r.cat);
     case "approvals": return admin && (r.c.salary_status === "proposed" || r.c.pipeline_status === "Waiting for Admin Approval");
     case "reapply": return cat === "reapply";
+    case "age_review": return !store && cat === "age_review";
     case "talent": return r.c.talent_pool;
   }
 }

@@ -1,12 +1,13 @@
 "use server";
 import { createPublicClient } from "@/lib/supabase/public";
-import { askedOnApply, checkAnswer, fieldName, isVisible, normalizeMobile } from "@/lib/apply-questions";
+import { askedOnApply, checkAnswer, fieldName, isVisible, normalizeMobile, todayInIndia } from "@/lib/apply-questions";
 import { CONSENT_VERSION } from "@/lib/privacy";
 import { clientIp } from "@/lib/client-ip";
 import { verifyTurnstile } from "@/lib/turnstile";
 import { loadApplyConfig } from "./config";
 import { cleanSource } from "@/lib/sources";
 import { pushTo } from "@/lib/push";
+import { ageOn } from "@/lib/walkin";
 
 export type SubmitResult = { ok: boolean; message: string; ref?: string; field?: string };
 
@@ -66,6 +67,9 @@ export async function submitApplication(fd: FormData): Promise<SubmitResult> {
   for (const q of questions) answers[q.id] = text(fd, fieldName(q), 1000);
 
   const form_data: Record<string, string> = {};
+  // Age questions (a number or a date of birth with a minimum age): someone under the minimum is not turned away any
+  // more; they are saved and wait in HR's Age review (0043). The database also checks the admin's upper limit.
+  let age: number | null = null, minAge: number | null = null;
   for (const q of questions) {
     if (!isVisible(q, answers, questions)) continue;
     if (q.type === "file") {
@@ -78,8 +82,13 @@ export async function submitApplication(fd: FormData): Promise<SubmitResult> {
       form_data[q.label] = `app-file:${path}`;
       continue;
     }
-    const problem = checkAnswer(q, answers[q.id]);
+    const problem = checkAnswer(q.min_age ? { ...q, min_age: null } : q, answers[q.id]);
     if (problem) return { ok: false, message: problem, field: fieldName(q) };
+    if (q.min_age && answers[q.id] && age === null) {
+      if (q.type === "number" && /^\d{1,3}$/.test(answers[q.id]) && Number(answers[q.id]) <= 100) age = Number(answers[q.id]);
+      if (q.type === "date") age = ageOn(answers[q.id], todayInIndia());
+      if (age !== null) minAge = q.min_age;
+    }
     if (answers[q.id]) form_data[q.label] = answers[q.id];
   }
 
@@ -88,6 +97,7 @@ export async function submitApplication(fd: FormData): Promise<SubmitResult> {
       name, mobile, post, branch_id: branchId, folder: folder || null, form_data, consent_version: CONSENT_VERSION,
       // father's name, marital status and email are asked in the onboarding form now
       address, source_channel: cleanSource(text(fd, "source_channel", 40)),
+      age, min_age: minAge,
     },
     p_secret: process.env.APPLY_SECRET ?? "",
   });
