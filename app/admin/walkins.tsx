@@ -17,11 +17,11 @@ export function WalkinAgeWarning({ age }: { age: number | null }) {
   const [msg, setMsg] = useState<{ ok: boolean; message: string } | null>(null);
   return (
     <section className="card mb-4 p-4 sm:p-5">
-      <h2 className="mb-1 text-sm font-bold">Walk-in age warning</h2>
-      <p className="mb-2 text-xs text-slate-500">Stores see a warning when the walk-in is older than this, but can still save. HR is told the age. Leave blank for no warning.</p>
+      <h2 className="mb-1 text-sm font-bold">Upper age limit (walk-ins and online)</h2>
+      <p className="mb-2 text-xs text-slate-500">Applicants older than this (or younger than the minimum age on the application form) are saved but wait in HR&apos;s Age review until HR allows or rejects them. Leave blank for no upper limit.</p>
       <Flash msg={msg} />
       <div className="flex items-center gap-2">
-        <input className="input w-24" inputMode="numeric" value={value} onChange={(e) => setValue(e.target.value)} aria-label="Warning age in years" />
+        <input className="input w-24" inputMode="numeric" value={value} onChange={(e) => setValue(e.target.value)} aria-label="Upper age limit in years" />
         <span className="text-sm text-slate-600">years</span>
         <button className="btn-primary !py-1.5 text-sm" disabled={pending} onClick={() => start(async () => setMsg(await saveWalkinWarnAge(value)))}>Save</button>
       </div>

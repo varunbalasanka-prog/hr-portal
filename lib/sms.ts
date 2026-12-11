@@ -8,7 +8,7 @@ import type { Categorized } from "./categorize";
 import { addDays, formatDate, isoToIstDate, todayIst } from "./dates";
 import { confirmationDate, confirmationState } from "./confirmation";
 
-export type SmsKind = "interview_scheduled" | "interview_reminder" | "interview_missed" | "not_contactable" | "joining_reminder" | "not_joined" | "confirmation_letter";
+export type SmsKind = "interview_scheduled" | "interview_reminder" | "interview_missed" | "not_contactable" | "joining_reminder" | "not_joined" | "confirmation_letter" | "not_selected";
 
 export const SMS_TITLES: Record<SmsKind, string> = {
   interview_scheduled: "Interview scheduled",
@@ -18,7 +18,23 @@ export const SMS_TITLES: Record<SmsKind, string> = {
   joining_reminder: "Joining tomorrow (reminder)",
   not_joined: "Not joined (no response)",
   confirmation_letter: "Confirmation letter (approved)",
+  not_selected: "Not selected (rejected)",
 };
+
+/** Rejections where the candidate pulled out or can't be reached get no "not selected" message. */
+const NO_REJECTION_SMS = ["Not Interested", "Wrong Number", "Not Contactable"];
+/** A rejection older than this is not put in the list (the message would come too late to be useful). */
+const REJECTION_SMS_DAYS = 7;
+
+/** Rejected by the company (any reason, age included) in the last few days: the polite "not taking forward" message. */
+export function rejectionSms(c: Candidate, now: Date = new Date()): SmsItem | null {
+  if (!c.rejected_at || c.age_review) return null;
+  if (!["Screening Rejected", "Not Selected - Not Suitable"].includes(c.pipeline_status)) return null;
+  if (NO_REJECTION_SMS.some((r) => (c.rejection_reason ?? "").includes(r))) return null;
+  if (now.getTime() - Date.parse(c.rejected_at) > REJECTION_SMS_DAYS * 86400000) return null;
+  const key = `not_selected:${c.rejected_at}`;
+  return c.last_sms_key === key ? null : { kind: "not_selected", key, done: [] };
+}
 
 export interface SmsItem { kind: SmsKind; key: string; done: string[] }
 
@@ -36,6 +52,8 @@ export function smsItem(c: Candidate, cat: Categorized, now: Date = new Date()):
     const key = `confirmation_letter:${confirmationDate(c)}`;
     return c.last_sms_key === key ? null : { kind: "confirmation_letter", key, done: [] };
   }
+  const rejection = rejectionSms(c, now);
+  if (rejection) return rejection;
   if (!cat.active) return null;
   const today = todayIst(now);
   const tomorrow = todayIst(new Date(now.getTime() + 86400000));
@@ -92,6 +110,9 @@ export function smsText(kind: SmsKind, c: SmsContext): string {
       return `வணக்கம் ${c.name}, நாளை ${c.when} அன்று ${c.store}-இல் பணியில் சேர உங்களை எதிர்பார்க்கிறோம். ஆதார், புகைப்படம், வங்கி விவரங்களைக் கொண்டு வரவும்.\n\nDear ${c.name}, we look forward to you joining ${c.store} tomorrow, ${c.when}. Please bring your Aadhaar, a photo and bank details.${sign}`;
     case "not_joined":
       return `வணக்கம் ${c.name}, ${c.when} அன்று நீங்கள் பணியில் சேரவில்லை. உங்கள் பணி வாய்ப்பு ${c.validity ?? "-"} வரை மட்டுமே செல்லுபடியாகும். ${call.ta}\n\nDear ${c.name}, you did not join on ${c.when}. Your offer is valid only until ${c.validity ?? "-"}. ${call.en}${sign}`;
+    case "not_selected":
+      // Same words for every rejection (varun, 2026-12-11): the reason, age included, is never given.
+      return `வணக்கம் ${c.name}, விண்ணப்பித்ததற்கு நன்றி. தற்போது உங்கள் விண்ணப்பத்தை அடுத்த கட்டத்திற்கு எடுத்துச் செல்ல இயலவில்லை.\n\nDear ${c.name}, thank you for applying. We are not able to take your application forward at this time.${sign}`;
     case "confirmation_letter":
       return `வணக்கம் ${c.name}, உங்கள் தகுதிகாண் காலம் வெற்றிகரமாக நிறைவடைந்தது. ${c.when} முதல் ${c.store}-இல் ${c.post} ஆக உங்கள் பணி உறுதி செய்யப்படுகிறது. வாழ்த்துகள்! உங்கள் பணி உறுதிக் கடிதம்: ${c.url ?? ""}\n\nDear ${c.name}, congratulations on completing your probation. Your employment as ${c.post} at ${c.store} is confirmed from ${c.when}. Your confirmation letter: ${c.url ?? ""}${sign}`;
   }

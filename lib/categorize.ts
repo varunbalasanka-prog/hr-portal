@@ -3,12 +3,13 @@ import type { Candidate, OnboardingSubmission } from "./types";
 import { isBlacklisted } from "./pipeline";
 import { salaryApproved } from "./salary";
 import { isoToIstDate, todayIst } from "./dates";
+import { ageReviewLabel } from "./walkin";
 
 export type Category =
   | "received" | "not_contacted" | "interview_scheduled" | "selected_joined"
   | "online_joined_list" | "walkin_joined_list"
   | "screening_rejected" | "wrong_number" | "not_contactable" | "candidate_dropped" | "dropped_rejected" | "joined_left"
-  | "store_details_pending" | "payroll_pending" | "reapply";
+  | "store_details_pending" | "payroll_pending" | "reapply" | "age_review";
 
 export type Tone = "slate" | "sky" | "indigo" | "green" | "amber" | "red" | "zinc" | "purple";
 
@@ -31,7 +32,10 @@ export function categorize(c: Candidate, onboarding?: OnboardingSubmission | nul
   let r: Omit<Categorized, "docCategory">;
   const walkin = c.source === "walkin";
 
-  if (c.reapply_review) {
+  if (c.age_review) {
+    // Outside the age range: no calls or interview until HR allows them (or rejects them).
+    r = { category: "age_review", label: ageReviewLabel(c), tone: "amber", active: false };
+  } else if (c.reapply_review) {
     r = { category: "reapply", label: `Re-Apply review (${c.rejection_reason || c.pipeline_status})`, tone: "purple", active: false };
   } else if (s === "Joined") {
     r = isJoinedComplete(c)
@@ -64,7 +68,7 @@ export function categorize(c: Candidate, onboarding?: OnboardingSubmission | nul
 
   // Onboarding document lists (only for selected / joined candidates)
   let docCategory = "none";
-  if (r.category !== "reapply" && (r.category === "selected_joined" || s === "Joined")) {
+  if (r.category !== "reapply" && r.category !== "age_review" && (r.category === "selected_joined" || s === "Joined")) {
     const prefix = hasJoined(c) ? "joined_" : "not_joined_";
     if (!onboarding) docCategory = prefix + "docs_not_submitted";
     else if (onboarding.status === "pending") docCategory = prefix + "docs_pending";
@@ -100,7 +104,7 @@ export function countAll(items: Categorized[]): Counts {
   const counts = {
     received: 0, not_contacted: 0, interview_scheduled: 0, selected_joined: 0, online_joined_list: 0, walkin_joined_list: 0,
     screening_rejected: 0, wrong_number: 0, not_contactable: 0, candidate_dropped: 0, dropped_rejected: 0, joined_left: 0,
-    store_details_pending: 0, payroll_pending: 0, reapply: 0,
+    store_details_pending: 0, payroll_pending: 0, reapply: 0, age_review: 0,
     in_followup: 0, completed: 0, rejected: 0, onboarding: 0, left_with: 0, left_without: 0, total: 0,
   } as Counts;
   for (const it of items) {
@@ -110,7 +114,7 @@ export function countAll(items: Categorized[]): Counts {
     if (it.active) counts.in_followup++;
     else if (COMPLETED_CATEGORIES.includes(it.category)) counts.completed++;
     else if (ONBOARDING_CATEGORIES.includes(it.category)) counts.onboarding++;
-    else if (it.category !== "reapply") counts.rejected++;
+    else if (it.category !== "reapply" && it.category !== "age_review") counts.rejected++;
   }
   return counts;
 }

@@ -55,7 +55,8 @@ export async function submitDetails(token: string, fd: FormData): Promise<Result
       form_data[q.label] = `app-file:${path}`;
       continue;
     }
-    const problem = checkAnswer(q, answers[q.id]);
+    // The age was already settled before the interview (HR's Age review), so no minimum-age check here.
+    const problem = checkAnswer(q.min_age ? { ...q, min_age: null } : q, answers[q.id]);
     if (problem) return { ok: false, message: problem, field: fieldName(q) };
     if (answers[q.id]) form_data[q.label] = answers[q.id];
   }

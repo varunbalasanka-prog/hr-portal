@@ -6,7 +6,7 @@ import { pushTo } from "@/lib/push";
 import { applyStage, isBlacklisted, reactivate, stageFor, walkinBlocked, type StageInput } from "@/lib/pipeline";
 import { formatDateTime, todayIst } from "@/lib/dates";
 import { CANDIDATE_COLUMNS, isAdminRole, type Branch, type Candidate, type Profile } from "@/lib/types";
-import { checkWalkin, overAgeNote } from "@/lib/walkin";
+import { ageReviewNote, checkWalkin } from "@/lib/walkin";
 import { dobRule } from "@/lib/walkin-server";
 import { salaryApproved } from "@/lib/salary";
 
@@ -176,7 +176,9 @@ export async function addWalkin(input: WalkinInput): Promise<Result> {
     interview_needed: true,
     pipeline_status: "Interview Scheduled",
     interview_at: interviewAt,
-    next_action: "Check interview attendance",
+    // Outside the age range: waits in HR's Age review; the interview goes ahead only once HR allows it.
+    age_review: v.ageReview, age_at_apply: v.age,
+    next_action: v.ageReview ? "Age review: allow or reject" : "Check interview attendance",
     next_action_at: interviewAt,
   }).select("id").single();
   if (error) {
@@ -185,7 +187,7 @@ export async function addWalkin(input: WalkinInput): Promise<Result> {
     return { ok: false, message: `Could not save: ${error.message}` };
   }
 
-  const ageNote = overAgeNote(v.dob, rule, todayIst());
+  const ageNote = v.ageReview ? `${ageReviewNote(v.age, v.ageReview, rule)} Waiting in Age review.` : null;
   const remark = [ageNote, input.remark?.trim()].filter(Boolean).join(" ");
   if (remark) {
     await supabase.from("candidate_events").insert({ candidate_id: inserted.id, actor: profile.username, stage: "walkin", remark });
@@ -196,7 +198,7 @@ export async function addWalkin(input: WalkinInput): Promise<Result> {
     await pushTo(branch.hr_username, { title: "New walk-in", body: text, url: openLink(inserted.id) });
   }
   revalidatePath("/dashboard");
-  return { ok: true, message: "Walk-in saved." };
+  return { ok: true, message: v.ageReview ? "Walk-in saved. HR will check the age before the interview goes ahead." : "Walk-in saved." };
 }
 
 export async function setOnboardingStatus(candidateId: string, status: "pending" | "completed", missingDocs: string[] = []): Promise<Result> {
@@ -353,4 +355,49 @@ export async function requestWalkinApproval(input: WalkinInput): Promise<Result>
     bad_branch: "Select a branch.",
   };
   return { ok: data === "ok" || data === "already", message: messages[data as string] ?? "Could not send the request." } as Result;
+}
+
+/** Age review: HR (or an admin) lets an out-of-age applicant carry on, or rejects them. Rejected people get the
+ *  polite "not able to take your application forward" message in Today's SMS list; age is never mentioned to them. */
+export async function decideAgeReview(candidateId: string, allow: boolean, remark?: string): Promise<Result> {
+  const { profile, supabase } = await requireProfile();
+  if (profile.role === "branch") return { ok: false, message: "Only HR or an admin can decide an age review." };
+  const { data: c } = await supabase.from("candidates").select(CANDIDATE_COLUMNS).eq("id", candidateId).single<Candidate>();
+  if (!c) return { ok: false, message: "Candidate not found or not visible to you." };
+  if (!c.age_review) return { ok: false, message: "This candidate is not waiting for an age review." };
+  const note = remark?.trim().slice(0, 500) || null;
+  const age = c.age_at_apply !== null ? `age ${c.age_at_apply}, ` : "";
+  const what = c.age_review === "under" ? "under age" : "over age";
+
+  const patch: Partial<Candidate> = allow
+    ? {
+        age_review: null,
+        ...(c.source === "walkin" || c.interview_at
+          ? { next_action: "Check interview attendance", next_action_at: c.interview_at ?? new Date().toISOString() }
+          : { next_action: "Follow-up start immediately", next_action_at: new Date().toISOString() }),
+      }
+    : {
+        age_review: null, pipeline_status: "Screening Rejected", calling_action: "Rejected",
+        rejection_reason: c.age_review === "under" ? "Age - Underage" : "Age - Over Age Limit",
+        next_action: "Screening rejected", next_action_at: null,
+      };
+  // History first, as everywhere else.
+  await supabase.from("candidate_events").insert({
+    candidate_id: c.id, actor: profile.username, stage: "age_review",
+    from_status: c.pipeline_status, to_status: patch.pipeline_status ?? c.pipeline_status,
+    remark: `Age review (${age}${what}): ${allow ? "allowed" : "rejected"}.${note ? ` ${note}` : ""}`,
+  });
+  const { error } = await supabase.from("candidates").update(patch).eq("id", c.id);
+  if (error) {
+    await supabase.from("candidate_events").insert({ candidate_id: c.id, actor: profile.username, stage: "remark", remark: `The update above was not saved: ${error.message}` });
+    return { ok: false, message: `Could not save: ${error.message}` };
+  }
+  // The store that entered a walk-in hears the outcome.
+  if (c.source === "walkin" && c.entry_by && c.entry_by !== profile.username) {
+    const text = `${c.name} (${c.mobile}): age review ${allow ? "allowed, the interview can go ahead" : "rejected, no interview"}.`;
+    await supabase.from("notifications").insert({ sender: profile.username, recipient: c.entry_by, message: text, link: openLink(c.id) });
+    await pushTo(c.entry_by, { title: "Age review", body: text, url: openLink(c.id) });
+  }
+  revalidatePath("/dashboard");
+  return { ok: true, message: allow ? "Allowed. They are back in follow-up." : "Rejected. The message is ready in SMS to send." };
 }

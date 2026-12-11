@@ -6,7 +6,7 @@ import type { Categorized } from "@/lib/categorize";
 import { addDays, formatDate, formatDateTime } from "@/lib/dates";
 import { getCandidateDetails, type CandidateDetails } from "@/app/actions/details";
 import { eraseCandidate, renewLink } from "@/app/actions/privacy";
-import { addRemark, approveConfirmation, approveSalary, changeBranch, markSmsSent, markAadhaarSeen, completePayroll, setEmployeeDetails, setOnboardingStatus } from "@/app/actions/candidates";
+import { addRemark, approveConfirmation, approveSalary, changeBranch, decideAgeReview, markSmsSent, markAadhaarSeen, completePayroll, setEmployeeDetails, setOnboardingStatus } from "@/app/actions/candidates";
 import { dismissReapply, releaseReapply, sendToReapply } from "@/app/actions/workflow";
 import { isAdminRole } from "@/lib/types";
 import { salaryApproved } from "@/lib/salary";
@@ -20,6 +20,7 @@ import { Scorecard } from "./scorecard";
 import { TalentBox } from "./talent";
 import type { WalkinPosts } from "./walkin-form";
 import { sourceLabel } from "@/lib/sources";
+import { ageReviewLabel } from "@/lib/walkin";
 import { Badge, Flash, Modal } from "./ui";
 import { CorrectDetails, CorrectOnboarding, CorrectStatus } from "./corrections";
 
@@ -76,6 +77,7 @@ export function CandidatePanel({ me, c, cat, branches, posts, appUrl, onClose }:
       </div>
       {admin && (salaryApproved(c) ? <SalaryChangeBox c={c} onSaved={refresh} /> : <SalaryBox c={c} onSaved={refresh} />)}
       {afterInterview && !store && <DetailsBox c={c} url={detailsUrl} />}
+      {c.age_review && !store && <AgeReviewBox c={c} onDone={refresh} />}
       {cat.category === "reapply" && admin && <ReapplyBox c={c} branch={branch?.name} onDone={refresh} />}
       {c.pipeline_status === "Joined" && <JoiningBox c={c} canComplete={!store} onSaved={refresh} />}
       <div className="scroll-thin -mx-5 mb-4 flex gap-1 overflow-x-auto border-b border-slate-200 px-5" role="tablist">
@@ -144,7 +146,9 @@ export function CandidatePanel({ me, c, cat, branches, posts, appUrl, onClose }:
       {tab === "profile" && !store && <TalentBox key={c.updated_at} c={c} scores={details?.scores} branches={branches} posts={posts} onSaved={refresh} />}
       {tab === "profile" && me.role === "superadmin" && <EraseBox c={c} onErased={() => { onClose(); router.refresh(); }} />}
 
-      {tab === "update" && <StageForm key={c.updated_at} c={c} branches={branches} admin={admin} onSaved={refresh} />}
+      {tab === "update" && (c.age_review
+        ? <p className="rounded bg-amber-50 p-3 text-sm text-amber-900">Waiting for the age review. {store ? "HR will decide before the interview goes ahead." : "Allow or reject them above first."}</p>
+        : <StageForm key={c.updated_at} c={c} branches={branches} admin={admin} onSaved={refresh} />)}
       {tab === "update" && admin && <CorrectStatus key={`cs:${c.updated_at}`} c={c} onSaved={refresh} />}
 
       {tab === "interview" && <Scorecard candidateId={c.id} me={me.username} scores={details?.scores} onSaved={refresh} />}
@@ -286,6 +290,39 @@ function BranchBox({ c, branches, onSaved }: { c: Candidate; branches: Branch[];
         <button className="btn-outline" disabled={pending || id === c.branch_id} onClick={() => start(async () => { const r = await changeBranch(c.id, id); setMsg(r); if (r.ok) onSaved(); })}>Change branch</button>
       </div>
       {id !== c.branch_id && hr && hr !== c.assigned_hr && <p className="text-xs text-amber-700">The candidate will move to <b>{hr}</b>.</p>}
+      <Flash msg={msg} />
+    </div>
+  );
+}
+
+/** Age review (HR and admins): the applicant is under the minimum age or over the upper limit. */
+function AgeReviewBox({ c, onDone }: { c: Candidate; onDone: () => void }) {
+  const [pending, start] = useTransition();
+  const [msg, setMsg] = useState<{ ok: boolean; message: string } | null>(null);
+  const [remark, setRemark] = useState("");
+  const [confirmReject, setConfirmReject] = useState(false);
+  const decide = (allow: boolean) => start(async () => { const r = await decideAgeReview(c.id, allow, remark); setMsg(r); if (r.ok) onDone(); });
+  return (
+    <div className="mb-3 space-y-2 rounded border border-amber-300 bg-amber-50 p-3 text-sm">
+      <b>{ageReviewLabel(c)}</b>
+      <p>{c.age_review === "under" ? "Younger than the minimum age." : "Older than the upper age limit."} No calls or interview until you decide.
+        {c.source === "walkin" && c.interview_at ? <> Interview booked for <b>{formatDateTime(c.interview_at)}</b>.</> : null}</p>
+      {c.age_review === "under" && <p className="text-xs text-amber-900">Under 18: check the law for young workers (hours, no night work) before allowing.</p>}
+      <input className="input" placeholder="Note (optional)" value={remark} maxLength={500} onChange={(e) => setRemark(e.target.value)} />
+      {confirmReject ? (
+        <div className="space-y-2 rounded bg-white p-2 ring-1 ring-amber-200">
+          <p className="text-xs">They will be marked rejected and this message goes into SMS to send: &quot;Thank you for applying. We are not able to take your application forward at this time.&quot;</p>
+          <div className="flex flex-wrap gap-2">
+            <button className="btn-danger" disabled={pending} onClick={() => decide(false)}>Yes, reject</button>
+            <button className="btn-outline" disabled={pending} onClick={() => setConfirmReject(false)}>Back</button>
+          </div>
+        </div>
+      ) : (
+        <div className="flex flex-wrap gap-2">
+          <button className="btn-success" disabled={pending} onClick={() => decide(true)}>Allow</button>
+          <button className="btn-outline" disabled={pending} onClick={() => setConfirmReject(true)}>Reject</button>
+        </div>
+      )}
       <Flash msg={msg} />
     </div>
   );

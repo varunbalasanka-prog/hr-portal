@@ -97,6 +97,11 @@ export interface Candidate {
   payroll_completed_by: string | null;
   reapply_review: boolean;
   reapply_at: string | null;
+  /** Outside the age range at application: waits in HR's Age review until allowed or rejected (null once decided). */
+  age_review: "under" | "over" | null;
+  age_at_apply: number | null;
+  /** When the company last rejected them (screening or interview); drives the "not taking forward" SMS. */
+  rejected_at: string | null;
   proposed_basic: number | null;
   proposed_allowances: number | null;
   salary_status: "proposed" | "approved" | null;
@@ -121,7 +126,7 @@ export const CANDIDATE_COLUMNS = [
   "revised_joining_status", "actual_joining_date", "employment_status", "left_type", "relieving_date", "rejection_reason",
   "interview_needed", "details_submitted_at", "source_channel", "referred_by", "talent_pool", "talent_tags", "offer_response", "offer_responded_at",
   "offer_decline_reason", "confirmation_date", "confirmation_approved_by", "confirmation_approved_at", "last_sms_key", "last_sms_at", "employee_code", "shift_time", "store_details_at",
-  "payroll_completed_at", "payroll_completed_by", "reapply_review", "reapply_at", "proposed_basic", "proposed_allowances", "salary_status", "salary_approved_by", "salary_approved_at",
+  "payroll_completed_at", "payroll_completed_by", "reapply_review", "reapply_at", "age_review", "age_at_apply", "rejected_at", "proposed_basic", "proposed_allowances", "salary_status", "salary_approved_by", "salary_approved_at",
   "aadhaar_check", "created_at", "updated_at",
 ].join(", ");
 

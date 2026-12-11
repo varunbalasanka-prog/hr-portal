@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ageOn, checkWalkin, cleanWarnAge, normalizeMobile, overAgeNote, parseRupees, type WalkinFields } from "../lib/walkin";
+import { ageOn, ageReviewFor, ageReviewNote, checkWalkin, cleanWarnAge, normalizeMobile, parseRupees, type WalkinFields } from "../lib/walkin";
 
 const now = new Date("2026-10-29T06:00:00Z"); // 11:30 am IST
 const ok: WalkinFields = { name: "Priya", mobile: "98765 43210", dateOfBirth: "2000-05-01", post: "Sales", interviewAt: "2026-10-30T11:00" };
@@ -49,8 +49,13 @@ describe("walk-in date of birth", () => {
   it("needs a believable date of birth and the minimum age", () => {
     expect(checkWalkin({ ...ok, dateOfBirth: "" }, undefined, now).error).toMatch(/date of birth/);
     expect(checkWalkin({ ...ok, dateOfBirth: "1900-01-01" }, undefined, now).error).toMatch(/year/);
-    expect(checkWalkin({ ...ok, dateOfBirth: "2008-10-29" }, undefined, now).error).toBeUndefined(); // 18 today
-    expect(checkWalkin({ ...ok, dateOfBirth: "2008-10-30" }, undefined, now).error).toMatch(/at least 18/);
+    const at18 = checkWalkin({ ...ok, dateOfBirth: "2008-10-29" }, undefined, now); // 18 today
+    expect(at18.error).toBeUndefined();
+    expect(at18.error === undefined && at18.ageReview).toBeNull();
+    // Under the minimum: saved, but waits in HR's Age review (no longer turned away)
+    const under = checkWalkin({ ...ok, dateOfBirth: "2008-10-30" }, undefined, now);
+    expect(under.error).toBeUndefined();
+    expect(under.error === undefined && under.ageReview).toBe("under");
     expect(checkWalkin({ ...ok, dateOfBirth: "2010-01-01" }, { label: "DOB", minAge: null, warnAge: null }, now).error).toBeUndefined();
   });
 });
@@ -61,10 +66,17 @@ describe("walk-in age warning", () => {
     expect(ageOn("1986-10-29", "2026-10-29")).toBe(40);
     expect(ageOn("1986-10-30", "2026-10-29")).toBe(39);
   });
-  it("warns only above the limit, and not when switched off", () => {
-    expect(overAgeNote("1986-01-01", rule, "2026-10-29")).toBeNull(); // 40
-    expect(overAgeNote("1985-01-01", rule, "2026-10-29")).toMatch(/Age 41: above the usual walk-in limit of 40/);
-    expect(overAgeNote("1960-01-01", { ...rule, warnAge: null }, "2026-10-29")).toBeNull();
+  it("sends under-minimum and over-limit ages to Age review, and not when switched off", () => {
+    expect(ageReviewFor(40, rule)).toBeNull();
+    expect(ageReviewFor(18, rule)).toBeNull();
+    expect(ageReviewFor(41, rule)).toBe("over");
+    expect(ageReviewFor(17, rule)).toBe("under");
+    expect(ageReviewFor(66, { ...rule, warnAge: null })).toBeNull();
+    expect(ageReviewFor(null, rule)).toBeNull();
+    expect(ageReviewNote(41, "over", rule)).toBe("Age 41, over the upper limit of 40.");
+    expect(ageReviewNote(16, "under", rule)).toBe("Age 16, under the minimum of 18.");
+    const old = checkWalkin({ ...ok, dateOfBirth: "1980-01-01" }, rule, now);
+    expect(old.error === undefined && old.ageReview).toBe("over");
   });
   it("reads the admin's typed age", () => {
     expect(cleanWarnAge(" 45 ")).toBe(45);

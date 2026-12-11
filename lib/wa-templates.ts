@@ -47,7 +47,8 @@ export const WA_TEMPLATES: WaTemplate[] = [
   },
   {
     key: "not_selected", label: "Not selected (polite)",
-    text: (c) => `வணக்கம் ${c.name}, ${c.post} பதவிக்கு விண்ணப்பித்ததற்கு நன்றி. இந்த முறை உங்களைத் தேர்ந்தெடுக்க இயலவில்லை. உங்கள் விவரங்களை எதிர்கால வாய்ப்புகளுக்காக வைத்திருப்போம்.\n\nHello ${c.name}, thank you for applying for ${c.post}. We are unable to take your application forward this time. We will keep your details for future openings.${sign(c)}`,
+    // Same words for every rejection (varun, 2026-12-11); no reason is given.
+    text: (c) => `வணக்கம் ${c.name}, விண்ணப்பித்ததற்கு நன்றி. தற்போது உங்கள் விண்ணப்பத்தை அடுத்த கட்டத்திற்கு எடுத்துச் செல்ல இயலவில்லை.\n\nHello ${c.name}, thank you for applying. We are not able to take your application forward at this time.${sign(c)}`,
   },
 ];
 

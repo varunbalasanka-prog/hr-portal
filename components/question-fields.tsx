@@ -44,7 +44,8 @@ export function Question({ q, value, error, onChoose }: { q: ApplyQuestion; valu
       );
     case "date":
       return field(q.min_age
-        ? <DateParts name={name} required={q.required} latest={latestDate(q.min_age, todayInIndia())} />
+        // Year list starts at 14 years ago: people under the minimum age are saved for HR's Age review, not turned away.
+        ? <DateParts name={name} required={q.required} latest={latestDate(Math.min(q.min_age, 14), todayInIndia())} />
         : <input name={name} className="input h-10" type="date" required={q.required} />);
     case "number":
       return field(<input name={name} className="input h-10" inputMode="numeric" required={q.required} maxLength={MAX_ANSWER.number} />);

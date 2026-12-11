@@ -43,3 +43,32 @@ describe("Today's SMS list", () => {
     expect(smsText("not_joined", { ...ctx, hrMobile: "9876543210", validity: "28/10/2026" })).toContain("valid only until 28/10/2026");
   });
 });
+
+describe("Age review and the rejection message", () => {
+  it("keeps out-of-age applicants out of follow-up, today's work and the SMS list", () => {
+    const x = c({ age_review: "over", age_at_apply: 47, pipeline_status: "Interview Scheduled", interview_at: "2026-10-24T05:00:00Z", next_action_at: "2026-10-24T05:00:00Z" });
+    const cat = categorize(x);
+    expect(cat.category).toBe("age_review");
+    expect(cat.active).toBe(false);
+    expect(cat.label).toBe("Age review: over age (47)");
+    expect(isTodaysWork(x, cat, now)).toBe(false);
+    expect(item(x)).toBeNull();
+  });
+  it("puts the neutral message in the list for any recent company rejection, once", () => {
+    const x = c({ pipeline_status: "Screening Rejected", rejection_reason: "Age - Over Age Limit", rejected_at: "2026-10-23T10:00:00Z" });
+    const it1 = item(x);
+    expect(it1?.kind).toBe("not_selected");
+    expect(item({ ...x, last_sms_key: it1!.key })).toBeNull();
+    expect(item({ ...x, rejection_reason: "Salary Expectation High" })?.kind).toBe("not_selected");
+    expect(item(c({ pipeline_status: "Not Selected - Not Suitable", rejected_at: "2026-10-23T10:00:00Z" }))?.kind).toBe("not_selected");
+    // the candidate pulled out, an old rejection, or no stamp (rejected before this feature): nothing
+    expect(item({ ...x, rejection_reason: "Not Interested" })).toBeNull();
+    expect(item({ ...x, rejected_at: "2026-10-10T10:00:00Z" })).toBeNull();
+    expect(item({ ...x, rejected_at: null })).toBeNull();
+  });
+  it("never gives the reason", () => {
+    const text = smsText("not_selected", { name: "Priya", post: "Sales", store: "Tanishq - Theni", address: "", when: "", hrName: "Lithiga", hrMobile: null });
+    expect(text).toContain("We are not able to take your application forward at this time.");
+    expect(text.toLowerCase()).not.toContain("age ");
+  });
+});
