@@ -29,8 +29,8 @@ export function staffSections(role: Role, counts: NavCounts = {}): NavSection[] 
     { title: "More", items: [
       { key: "staff", label: "Staff", icon: "briefcase", href: "/staff" },
       { key: "manpower", label: "Manpower requests", icon: "store", href: "/manpower" },
+      { key: "reports", label: "Reports", icon: "chart", href: "/reports" },
       ...(admin ? [
-        { key: "reports", label: "Reports", icon: "chart", href: "/reports" } as NavItem,
         { key: "posters", label: "Hiring posters (QR)", icon: "file", href: "/careers/poster" } as NavItem,
         { key: "admin", label: "Admin settings", icon: "settings", href: "/admin" } as NavItem,
       ] : []),
