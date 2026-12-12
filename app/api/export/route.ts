@@ -1,5 +1,5 @@
 import { type NextRequest } from "next/server";
-import { requireAdmin } from "@/lib/auth";
+import { requireSuperAdmin } from "@/lib/auth";
 import { categorize } from "@/lib/categorize";
 import { fetchAll } from "@/lib/fetch-all";
 import { toCsv } from "@/lib/csv";
@@ -8,9 +8,9 @@ import { CANDIDATE_COLUMNS, type Branch, type Candidate } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
-/** Admin download of every candidate the admin can see, for Excel. ?from=YYYY-MM-DD&to=YYYY-MM-DD filters by date received. */
+/** Superadmin-only download (varun, 12 Dec 2026: no one else downloads anything) of every candidate, for Excel. ?from=YYYY-MM-DD&to=YYYY-MM-DD filters by date received. */
 export async function GET(req: NextRequest) {
-  const { supabase, profile } = await requireAdmin();
+  const { supabase, profile } = await requireSuperAdmin();
   const from = req.nextUrl.searchParams.get("from") ?? "";
   const to = req.nextUrl.searchParams.get("to") ?? "";
   const [cands, { data: branches }] = await Promise.all([
@@ -32,7 +32,9 @@ export async function GET(req: NextRequest) {
     "List", "Status", "Reason", "First call", "Interview", "Designation", "Expected joining", "Joined on", "Offer reply",
     "Employment", "Left type", "Relieving date", "Talent pool", "Tags",
   ], ...rows]);
-  await supabase.rpc("log_export", { p_rows: rows.length }).then(() => null, () => null);
+  // Every download goes into Change history; if that fails, nothing is downloaded.
+  const { error: logError } = await supabase.rpc("log_export", { p_rows: rows.length });
+  if (logError) return new Response("Could not record the download, so it was stopped.", { status: 500 });
   return new Response(csv, {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",

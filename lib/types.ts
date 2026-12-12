@@ -11,6 +11,8 @@ export interface Profile {
   branch_id: string | null;
   mobile: string | null;
   photo_path: string | null;
+  /** Real address for the daily report emails (0044); each person adds their own. */
+  email?: string | null;
 }
 
 export interface Branch {

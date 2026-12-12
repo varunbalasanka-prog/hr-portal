@@ -1,4 +1,4 @@
-import { PrintButton } from "./print-button";
+import { StaffPrintButton } from "./print-gate";
 import { calculateSalary } from "@/lib/salary";
 
 export function Letterhead({ children }: { children: React.ReactNode }) {
@@ -17,7 +17,7 @@ export function Letterhead({ children }: { children: React.ReactNode }) {
         </table>
         {children}
       </div>
-      <PrintButton />
+      <StaffPrintButton />
     </div>
   );
 }
