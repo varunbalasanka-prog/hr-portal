@@ -9,6 +9,7 @@ import { Icon } from "./icons";
 import type { NavSection } from "@/lib/nav";
 import { TwoStepLogin } from "./two-step";
 import { PushToggle } from "./push-toggle";
+import { ReportEmailPrompt, ReportEmailSettings } from "./report-email";
 import { Field, Flash, Modal, tooBig } from "./ui";
 
 const ROLE_LABEL: Record<Role, string> = { superadmin: "Super admin", admin: "Admin", hr: "HR", branch: "Store" };
@@ -53,6 +54,7 @@ export function AppShell({ me, photoUrl, sections, active, onPick, actions, chil
 
       <div className="lg:pl-64">{children}</div>
       {settings && <Settings me={me} onClose={() => setSettings(false)} />}
+      {!settings && <ReportEmailPrompt email={me.email} />}
     </div>
   );
 }
@@ -151,6 +153,7 @@ function Settings({ me, onClose }: { me: Profile; onClose: () => void }) {
         <Flash msg={msg} />
         <button className="btn-primary" disabled={pending}>{pending ? "Saving…" : "Save"}</button>
       </form>
+      <ReportEmailSettings email={me.email} />
       <PushToggle />
       <TwoStepLogin admin={isAdminRole(me.role)} />
     </Modal>
