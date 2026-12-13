@@ -11,6 +11,7 @@ type Setting = { mode?: "off" | "test" | "on"; test_to?: string[] };
  * Daily report emails. Supabase pg_cron calls this at 8:00 am IST (?slot=morning) and 9:00 pm IST (?slot=evening) with
  * "Authorization: Bearer $REPORT_EMAIL_SECRET". Admin > Reports > Daily emails sets the mode:
  * off = nobody, test = only the usernames in test_to, on = every login that has added an email address.
+ * Report viewers (role viewer) are skipped at 9 pm: they get the morning email only.
  */
 export async function GET(req: NextRequest) {
   const secret = process.env.REPORT_EMAIL_SECRET;
@@ -26,9 +27,12 @@ export async function GET(req: NextRequest) {
     const s = (setting?.value ?? {}) as Setting;
     if (!s.mode || s.mode === "off") return NextResponse.json({ ok: true, mode: "off", sent: 0 });
 
-    const { data: people, error } = await db.from("profiles").select("id, username, email").not("email", "is", null).order("username");
+    const { data: people, error } = await db.from("profiles").select("id, username, email, role").not("email", "is", null).order("username");
     if (error) throw new Error(error.message);
-    const targets = (people ?? []).filter((p) => p.username !== process.env.SYNC_USERNAME && (s.mode === "on" || (s.test_to ?? []).includes(p.username)));
+    const targets = (people ?? []).filter((p) => p.username !== process.env.SYNC_USERNAME
+      // Report viewers get the 8 am email only (0045, answer 3b).
+      && !(slot === "evening" && p.role === "viewer")
+      && (s.mode === "on" || (s.test_to ?? []).includes(p.username)));
 
     // Already sent today (the job was started twice): skip.
     const { data: done } = await db.from("report_email_log").select("username")

@@ -4,7 +4,7 @@ import { sendMeTestReport, setMyEmail } from "@/app/actions/reports";
 import { Flash, Modal } from "./ui";
 
 /** Settings box: your email for the daily reports, and a button to send yourself one now. */
-export function ReportEmailSettings({ email }: { email: string | null | undefined }) {
+export function ReportEmailSettings({ email, morningOnly = false }: { email: string | null | undefined; morningOnly?: boolean }) {
   const [value, setValue] = useState(email ?? "");
   // What is saved now (updates as soon as Save works, without a page reload).
   const [saved, setSaved] = useState(email ?? "");
@@ -13,7 +13,7 @@ export function ReportEmailSettings({ email }: { email: string | null | undefine
   return (
     <section className="mt-5 space-y-2 border-t border-slate-200 pt-4 text-sm">
       <h3 className="font-bold">Daily report email</h3>
-      <p className="text-slate-600">Your reports come to this address at 8 am and 9 pm every day.</p>
+      <p className="text-slate-600">Your reports come to this address at {morningOnly ? "8 am" : "8 am and 9 pm"} every day.</p>
       <div className="flex flex-wrap gap-2">
         <input type="email" className="input min-w-0 flex-1" placeholder="you@example.com" value={value} onChange={(e) => setValue(e.target.value)} autoComplete="email" aria-label="Email for daily reports" />
         <button type="button" className="btn-primary" disabled={pending} onClick={() => start(async () => { const r = await setMyEmail(value); setMsg(r); if (r.ok) setSaved(value.trim()); })}>Save email</button>
@@ -27,7 +27,7 @@ export function ReportEmailSettings({ email }: { email: string | null | undefine
 const LATER_KEY = "report-email-later";
 
 /** Asked once a day until the person adds their email address (answer 5c: each person adds their own). */
-export function ReportEmailPrompt({ email }: { email: string | null | undefined }) {
+export function ReportEmailPrompt({ email, morningOnly = false }: { email: string | null | undefined; morningOnly?: boolean }) {
   const [open, setOpen] = useState(false);
   const [value, setValue] = useState("");
   const [msg, setMsg] = useState<{ ok: boolean; message: string } | null>(null);
@@ -45,7 +45,9 @@ export function ReportEmailPrompt({ email }: { email: string | null | undefined 
         e.preventDefault();
         start(async () => { const r = await setMyEmail(value); setMsg(r); if (r.ok) setTimeout(() => setOpen(false), 1200); });
       }}>
-        <p className="text-slate-700">Every day at <b>8 am</b> and <b>9 pm</b> the portal emails you a short report of your own work: new applicants, interviews, joinings and what is due.</p>
+        {morningOnly
+          ? <p className="text-slate-700">Every day at <b>8 am</b> the portal emails you a short report for your stores: new applicants, interviews, joinings and staff numbers.</p>
+          : <p className="text-slate-700">Every day at <b>8 am</b> and <b>9 pm</b> the portal emails you a short report of your own work: new applicants, interviews, joinings and what is due.</p>}
         <input type="email" required className="input" placeholder="you@example.com" value={value} onChange={(e) => setValue(e.target.value)} autoComplete="email" aria-label="Your email address" />
         <Flash msg={msg} />
         <div className="flex gap-2">

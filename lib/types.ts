@@ -1,4 +1,5 @@
-export type Role = "superadmin" | "admin" | "hr" | "branch";
+/** viewer = report-only login (0045): Reports > Overview for the stores the super admin picked, counts only. */
+export type Role = "superadmin" | "admin" | "hr" | "branch" | "viewer";
 
 /** Super admins can do everything admins can. */
 export const isAdminRole = (role: Role) => role === "admin" || role === "superadmin";
@@ -13,6 +14,8 @@ export interface Profile {
   photo_path: string | null;
   /** Real address for the daily report emails (0044); each person adds their own. */
   email?: string | null;
+  /** Report viewers only (0045): the stores they see. */
+  report_branches?: string[] | null;
 }
 
 export interface Branch {

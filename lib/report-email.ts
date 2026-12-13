@@ -1,7 +1,8 @@
 // The daily report email (8 am and 9 pm IST). Counts and to-do lists with first names only: mobiles, salaries,
 // reasons and documents stay inside the portal (varun's answer 4a, 12 Dec 2026).
 import {
-  addDays, compare, firstName, headline, hiringByStore, hrScorecard, periodFor, scopeName, staffNumbers, storeDay, todoFor, waiting,
+  addDays, compare, firstName, headline, hiringByStore, hiringNumbers, hrScorecard, periodFor, scopeName, staffByStore, staffNumbers, storeDay,
+  storeOfCandidate, todoFor, waiting,
   type Change, type ReportSource,
 } from "./reports";
 import { formatDate, isoToIstDate } from "./dates";
@@ -34,8 +35,27 @@ export function buildReportEmail(src: ReportSource, slot: Slot, appUrl: string):
   const aheadWord = slot === "morning" ? "Today" : "Tomorrow";
   const month = periodFor("month", src.today);
   const c = compare(src, p);
-  const w = waiting(src);
   const blocks: Block[] = [];
+
+  if (role === "viewer") {
+    // Report viewers (0045): counts only, no names, no HR work (answers 2c + 5b).
+    blocks.push({ title: `${p.label} at a glance`, lines: [`New applicants: ${c.applied.now}${arrow(c.applied)}`, `Interviews: ${c.interviews.now}${arrow(c.interviews)}`,
+      `Joined: ${c.joined.now}${arrow(c.joined)}`, `Not taken forward: ${c.rejected.now}`] });
+    if (src.branches.length > 1) {
+      const byId = new Map(src.branches.map((b) => [b.id, b]));
+      const rows = src.branches.map((b) => ({ store: b.name, ...hiringNumbers(src.candidates.filter((x) => storeOfCandidate(x, byId) === b.name), p) }))
+        .filter((r) => r.applied || r.interviews || r.joined);
+      blocks.push({ title: `By store, ${p.label.toLowerCase()}`, lines: list(rows, (r) => `${r.store}: ${r.applied} applied, ${r.interviews} interviews, ${r.joined} joined`, "No activity.") });
+    }
+    const sm = staffNumbers(src.employments, month);
+    blocks.push({ title: "Staff this month", lines: [`Working now: ${sm.workingNow}`, `Joined: ${sm.joined}`, `Left: ${sm.left}`, `Attrition: ${sm.attritionPct ?? 0}%`] });
+    if (src.branches.length > 1) {
+      blocks.push({ title: "Staff working now, by store", lines: staffByStore(src.employments, month, src.branches).map((r) => `${r.store}: ${r.working}`) });
+    }
+    return render(src, slot, appUrl, p, c, blocks);
+  }
+
+  const w = waiting(src);
 
   blocks.push({ title: `${p.label} at a glance`, lines: role === "branch"
     ? [`Interviews: ${c.interviews.now}${arrow(c.interviews)}`, `Joined: ${c.joined.now}`, `Staff who left: ${c.staffLeft.now}`]
@@ -80,6 +100,10 @@ export function buildReportEmail(src: ReportSource, slot: Slot, appUrl: string):
     `Resignations in progress: ${w.exitsOpen}`,
   ] });
 
+  return render(src, slot, appUrl, p, c, blocks);
+}
+
+function render(src: ReportSource, slot: Slot, appUrl: string, p: ReturnType<typeof periodFor>, c: ReturnType<typeof compare>, blocks: Block[]): ReportEmail {
   const who = firstName(src.me.full_name) || src.me.username;
   const scope = scopeName(src);
   const subject = `${scope} · ${weekday(src.today)} ${slot === "morning" ? "morning" : "evening"} report: ${c.applied.now} new, ${c.joined.now} joined`;

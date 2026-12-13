@@ -4,8 +4,9 @@ import { createClient } from "./supabase/server";
 import { isAdminRole, type Profile } from "./types";
 export { usernameToEmail } from "./usernames";
 
-/** The logged-in staff member, or a redirect to /login. */
-export async function requireProfile(): Promise<{ profile: Profile; supabase: Awaited<ReturnType<typeof createClient>> }> {
+/** The logged-in staff member, or a redirect to /login. Report viewers (0045) are sent to /reports from every page
+ *  and action except those that pass { viewer: true }. */
+export async function requireProfile(opts: { viewer?: boolean } = {}): Promise<{ profile: Profile; supabase: Awaited<ReturnType<typeof createClient>> }> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login");
@@ -14,6 +15,7 @@ export async function requireProfile(): Promise<{ profile: Profile; supabase: Aw
   if (aal?.nextLevel === "aal2" && aal.currentLevel !== "aal2") redirect("/login/verify");
   const { data: profile } = await supabase.from("profiles").select("*").eq("id", user.id).single();
   if (!profile) redirect("/login?error=no-profile");
+  if (profile.role === "viewer" && !opts.viewer) redirect("/reports");
   return { profile: profile as Profile, supabase };
 }
 

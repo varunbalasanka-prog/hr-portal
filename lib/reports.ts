@@ -299,6 +299,7 @@ export function waiting(src: ReportSource) {
 export function scopeName(src: ReportSource): string {
   if (src.me.role === "branch") return src.branches[0]?.name ?? "Your store";
   if (src.me.role === "hr") return src.branches.length === 1 ? src.branches[0].name : `Your ${src.branches.length} stores`;
+  if (src.me.role === "viewer") return src.branches.length === 1 ? src.branches[0].name : `${src.branches.length} stores`;
   return "All stores";
 }
 
