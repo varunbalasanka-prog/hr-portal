@@ -7,7 +7,7 @@ type Result = { ok: boolean; message: string };
 
 /** Each person adds their own email address for the daily reports (answer 5c). Empty removes it. */
 export async function setMyEmail(email: string): Promise<Result> {
-  const { supabase } = await requireProfile();
+  const { supabase } = await requireProfile({ viewer: true });
   const { error } = await supabase.rpc("set_my_email", { p_email: email });
   if (error) return { ok: false, message: error.message.includes("look right") ? "That email address does not look right." : error.message };
   revalidatePath("/", "layout");
@@ -16,7 +16,7 @@ export async function setMyEmail(email: string): Promise<Result> {
 
 /** Sends the signed-in person their own report now, to check it arrives. */
 export async function sendMeTestReport(): Promise<Result> {
-  const { supabase, profile } = await requireProfile();
+  const { supabase, profile } = await requireProfile({ viewer: true });
   if (!mailerReady()) return { ok: false, message: "Email sending is not set up yet. Ask varun to add the mailbox's app password." };
   const mailer = createMailer();
   const r = await sendReport(supabase, mailer, null, "test");

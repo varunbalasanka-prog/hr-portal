@@ -5,7 +5,7 @@ import { categorize } from "@/lib/categorize";
 import { formatDate, formatDateTime, isoToIstDate } from "@/lib/dates";
 import { saveReportEmailMode } from "@/app/actions/reports";
 import {
-  PERIOD_LABELS, bySource, compare, currentStore, exitReasons, funnel, headline, hiringByStore, hrScorecard, maskMobile, periodFor,
+  PERIOD_LABELS, bySource, compare, currentStore, exitReasons, funnel, headline, hiringByStore, hiringNumbers, hrScorecard, maskMobile, periodFor,
   previousPeriod, staffByStore, staffNumbers, storeDay, storeOfCandidate, todoFor, waiting,
   type Change, type Period, type PeriodKey, type ReportSource,
 } from "@/lib/reports";
@@ -28,6 +28,7 @@ export function ReportsView({ src: all, emails }: { src: ReportSource; emails: E
   const role = all.me.role;
   const admin = role === "admin" || role === "superadmin";
   const store = role === "branch";
+  const viewer = role === "viewer";
   const [tab, setTab] = useState<Tab>("overview");
   const [pk, setPk] = useState<PeriodKey>("month");
   const [custom, setCustom] = useState({ from: "", to: "" });
@@ -51,7 +52,7 @@ export function ReportsView({ src: all, emails }: { src: ReportSource; emails: E
   }, [all, storeId, hr]);
 
   const p = periodFor(pk, all.today, custom);
-  const tabs: [Tab, string][] = [["overview", "Overview"], ...(store ? [] : [["hiring", "Hiring"] as [Tab, string]]), ["staff", "Staff"],
+  const tabs: [Tab, string][] = viewer ? [["overview", "Overview"]] : [["overview", "Overview"], ...(store ? [] : [["hiring", "Hiring"] as [Tab, string]]), ["staff", "Staff"],
     ...(store ? [] : [["work", "HR work"] as [Tab, string]]), ...(admin ? [["emails", "Daily emails"] as [Tab, string]] : [])];
 
   return (
@@ -100,7 +101,8 @@ export function ReportsView({ src: all, emails }: { src: ReportSource; emails: E
         </p>
       )}
 
-      {tab === "overview" && <Overview src={src} p={p} store={store} admin={admin} onDrill={setDrill} />}
+      {tab === "overview" && viewer && <ViewerOverview src={src} p={p} />}
+      {tab === "overview" && !viewer && <Overview src={src} p={p} store={store} admin={admin} onDrill={setDrill} />}
       {tab === "hiring" && <Hiring src={src} p={p} admin={admin} onDrill={setDrill} />}
       {tab === "staff" && <Staff src={src} p={p} store={store} />}
       {tab === "work" && <Work src={src} />}
@@ -198,6 +200,46 @@ function Overview({ src, p, store, admin, onDrill }: { src: ReportSource; p: Per
           </Section>
         </>}
       </div>
+    </div>
+  );
+}
+
+/** Report viewers (0045, answers 2c + 5b): numbers only, nothing to click through to people. */
+function ViewerOverview({ src, p }: { src: ReportSource; p: Period }) {
+  const c = compare(src, p);
+  const s = staffNumbers(src.employments, p);
+  const staff = new Map(staffByStore(src.employments, p, src.branches).map((r) => [r.store, r]));
+  const byId = new Map(src.branches.map((b) => [b.id, b]));
+  const rows = src.branches.map((b) => {
+    const h = hiringNumbers(src.candidates.filter((x) => storeOfCandidate(x, byId) === b.name), p);
+    const st = staff.get(b.name);
+    return { store: b.name, applied: h.applied, interviews: h.interviews, joined: h.joined, working: st?.working ?? 0, left: st?.left ?? 0 };
+  });
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Stat title="New applicants" value={c.applied.now} sub={<Arrow c={c.applied} />} help="Applied online or walked in" />
+        <Stat title="Interviews" value={c.interviews.now} sub={<Arrow c={c.interviews} />} help="Interview date in this period" />
+        <Stat title="Joined" value={c.joined.now} sub={<Arrow c={c.joined} />} help="Started work in this period" />
+        <Stat title="Not taken forward" value={c.rejected.now} sub={<Arrow c={c.rejected} goodUp={false} />} help="Rejected at screening or interview" />
+      </div>
+      <div className="grid grid-cols-3 gap-3">
+        <Stat title="Staff working now" value={s.workingNow} />
+        <Stat title="Staff joined" value={s.joined} help="In this period" />
+        <Stat title="Staff left" value={s.left} help={s.attritionPct === null ? "In this period" : `In this period · attrition ${s.attritionPct}%`} />
+      </div>
+      {rows.length > 1 && (
+        <Section title="By store" help="Applicants, interviews and joinings in this period; staff working now and who left in this period.">
+          <table className="w-full text-sm">
+            <thead><tr className="border-b text-left text-xs text-slate-500"><th className="py-1.5">Store</th><th className="text-right">Applied</th><th className="text-right">Interviews</th><th className="text-right">Joined</th><th className="text-right">Working now</th><th className="text-right">Left</th></tr></thead>
+            <tbody>{rows.map((r) => (
+              <tr key={r.store} className="border-b last:border-0"><td className="py-1.5 font-medium">{r.store}</td><td className="text-right tabular-nums">{r.applied}</td>
+                <td className="text-right tabular-nums">{r.interviews}</td><td className="text-right tabular-nums">{r.joined}</td>
+                <td className="text-right tabular-nums">{r.working}</td><td className={`text-right tabular-nums ${r.left ? "text-red-700" : ""}`}>{r.left}</td></tr>
+            ))}</tbody>
+          </table>
+        </Section>
+      )}
     </div>
   );
 }

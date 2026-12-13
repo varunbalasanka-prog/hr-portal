@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 /** Every role gets its own reports (varun, 12 Dec 2026): admins all stores, HR their stores, a store login its store.
  *  What each may see is decided in the database (report_source, 0044). No downloads except the superadmin's CSV. */
 export default async function ReportsPage() {
-  const { supabase, profile } = await requireProfile();
+  const { supabase, profile } = await requireProfile({ viewer: true });
   const admin = isAdminRole(profile.role);
   const [{ data, error }, emails] = await Promise.all([
     supabase.rpc("report_source"),
@@ -20,7 +20,7 @@ export default async function ReportsPage() {
   ]);
   return (
     <StaffPage me={profile} active="reports" title="Reports"
-      subtitle={profile.role === "branch" ? "Your store's hiring and staff numbers." : profile.role === "hr" ? "Your stores and your own work." : "Hiring, staff and HR work across all stores."}>
+      subtitle={profile.role === "viewer" ? "Hiring and staff numbers for your stores." : profile.role === "branch" ? "Your store's hiring and staff numbers." : profile.role === "hr" ? "Your stores and your own work." : "Hiring, staff and HR work across all stores."}>
       <NoPrint />
       {error || !data
         ? <p className="card mx-4 p-4 text-sm text-red-700 sm:mx-6">Reports could not be loaded: {error?.message ?? "no data"}. If this is new, the database update 0044 may not have been run yet.</p>

@@ -12,7 +12,7 @@ import { PushToggle } from "./push-toggle";
 import { ReportEmailPrompt, ReportEmailSettings } from "./report-email";
 import { Field, Flash, Modal, tooBig } from "./ui";
 
-const ROLE_LABEL: Record<Role, string> = { superadmin: "Super admin", admin: "Admin", hr: "HR", branch: "Store" };
+const ROLE_LABEL: Record<Role, string> = { superadmin: "Super admin", admin: "Admin", hr: "HR", branch: "Store", viewer: "Report viewer" };
 
 export function AppShell({ me, photoUrl, sections, active, onPick, actions, children }: {
   me: Profile; photoUrl?: string | null; sections: NavSection[]; active: string;
@@ -54,7 +54,7 @@ export function AppShell({ me, photoUrl, sections, active, onPick, actions, chil
 
       <div className="lg:pl-64">{children}</div>
       {settings && <Settings me={me} onClose={() => setSettings(false)} />}
-      {!settings && <ReportEmailPrompt email={me.email} />}
+      {!settings && <ReportEmailPrompt email={me.email} morningOnly={me.role === "viewer"} />}
     </div>
   );
 }
@@ -153,8 +153,8 @@ function Settings({ me, onClose }: { me: Profile; onClose: () => void }) {
         <Flash msg={msg} />
         <button className="btn-primary" disabled={pending}>{pending ? "Saving…" : "Save"}</button>
       </form>
-      <ReportEmailSettings email={me.email} />
-      <PushToggle />
+      <ReportEmailSettings email={me.email} morningOnly={me.role === "viewer"} />
+      {me.role !== "viewer" && <PushToggle />}
       <TwoStepLogin admin={isAdminRole(me.role)} />
     </Modal>
   );

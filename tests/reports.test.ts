@@ -120,3 +120,23 @@ describe("today's work and email", () => {
     expect(m.html).not.toContain("<b>Evil");
   });
 });
+
+describe("report viewer (0045)", () => {
+  // What report_source() sends a viewer: no names, mobiles, HR or work lists.
+  const bare = (o: Partial<Candidate>) => ({ id: Math.random().toString(36).slice(2), branch_id: "t", applied_locations: ["Tanishq - Theni"], source: "online",
+    received_at: "2026-12-11T05:00:00Z", interview_at: null, actual_joining_date: null, rejected_at: null, ...o } as unknown as Candidate);
+  const viewer = () => source({
+    me: { id: "v", username: "auditor", full_name: "K Ramesh", role: "viewer", branch_id: null, email: "r@example.com" },
+    hrs: [], branches: [{ id: "t", name: "Tanishq - Theni", division: null, hr: "" }, { id: "a", name: "Akshaya Velli - Theni", division: null, hr: "" }],
+    candidates: [bare({}), bare({ branch_id: "a", actual_joining_date: "2026-12-11" })],
+    employments: [emp({ name: null as unknown as string })],
+  });
+  it("email works on the bare data and has counts, no names", () => {
+    const e = buildReportEmail(viewer(), "morning", "https://hr.example");
+    expect(e.subject).toContain("2 stores");
+    expect(e.text).toContain("New applicants: 2");
+    expect(e.text).toContain("Tanishq - Theni: 1 applied");
+    expect(e.text).not.toMatch(/Priya|Ravi|lithiga|Needs you|Waiting for admin/);
+  });
+  it("headline names the stores", () => expect(headline(viewer(), periodFor("yesterday", TODAY))).toMatch(/^2 stores, yesterday: 2 applicants/));
+});

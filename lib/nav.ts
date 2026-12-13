@@ -7,6 +7,8 @@ export type NavCounts = Partial<Record<"today" | "reminders" | "sms" | "confirma
 
 /** The same menu on every staff page. Dashboard lists are links to /dashboard?list=…, so they work from Reports or Admin too. */
 export function staffSections(role: Role, counts: NavCounts = {}): NavSection[] {
+  // Report viewers (0045) have Reports and nothing else.
+  if (role === "viewer") return [{ title: "Reports", items: [{ key: "reports", label: "Reports", icon: "chart", href: "/reports" }] }];
   const admin = isAdminRole(role);
   const store = role === "branch";
   const item = (key: keyof NavCounts, label: string, icon: IconName, alert = false): NavItem =>

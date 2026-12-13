@@ -6,7 +6,7 @@ import { createPublicClient } from "@/lib/supabase/public";
 const MIN_PASSWORD = 8;
 
 export async function updateMyProfile(formData: FormData) {
-  const { profile, supabase } = await requireProfile();
+  const { profile, supabase } = await requireProfile({ viewer: true });
   const mobile = String(formData.get("mobile") ?? "").trim();
   const password = String(formData.get("password") ?? "");
   const current = String(formData.get("current_password") ?? "");
@@ -65,6 +65,31 @@ export async function adminCreateUser(input: { username: string; full_name: stri
   if (error) return { ok: false, message: error.message };
   revalidatePath("/admin");
   return { ok: true, message: `Login "${username}" created.` };
+}
+
+/** Report-only login (0045): sees Reports > Overview for the chosen stores, counts only. Super admin only. */
+export async function superCreateViewer(input: { username: string; full_name: string; password: string; branches: string[] }) {
+  const { supabase } = await requireSuperAdmin();
+  const username = input.username.trim().toLowerCase().replace(/\s+/g, " ");
+  if (!/^[a-z0-9][a-z0-9 .\-]{1,40}$/.test(username)) return { ok: false, message: "Username: 2-40 letters, numbers, spaces, dots or dashes." };
+  if (!input.full_name.trim()) return { ok: false, message: "Enter the person's name." };
+  if (!input.branches.length) return { ok: false, message: "Pick at least one store." };
+  if (input.password.length < MIN_PASSWORD) return { ok: false, message: `Password must be at least ${MIN_PASSWORD} characters.` };
+  const { error } = await supabase.rpc("admin_create_viewer", {
+    p_username: username, p_full_name: input.full_name.trim(), p_email: usernameToEmail(username), p_password: input.password, p_branches: input.branches,
+  });
+  if (error) return { ok: false, message: error.message };
+  revalidatePath("/admin");
+  return { ok: true, message: `Report viewer "${username}" created. They can sign in and see Reports only.` };
+}
+
+export async function superSetViewerStores(userId: string, branches: string[]) {
+  const { supabase } = await requireSuperAdmin();
+  if (!branches.length) return { ok: false, message: "Pick at least one store." };
+  const { error } = await supabase.rpc("set_viewer_stores", { p_user: userId, p_branches: branches });
+  if (error) return { ok: false, message: error.message };
+  revalidatePath("/admin");
+  return { ok: true, message: "Stores saved." };
 }
 
 export async function adminDeleteUser(userId: string) {
