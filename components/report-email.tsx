@@ -6,6 +6,8 @@ import { Flash, Modal } from "./ui";
 /** Settings box: your email for the daily reports, and a button to send yourself one now. */
 export function ReportEmailSettings({ email }: { email: string | null | undefined }) {
   const [value, setValue] = useState(email ?? "");
+  // What is saved now (updates as soon as Save works, without a page reload).
+  const [saved, setSaved] = useState(email ?? "");
   const [msg, setMsg] = useState<{ ok: boolean; message: string } | null>(null);
   const [pending, start] = useTransition();
   return (
@@ -14,8 +16,8 @@ export function ReportEmailSettings({ email }: { email: string | null | undefine
       <p className="text-slate-600">Your reports come to this address at 8 am and 9 pm every day.</p>
       <div className="flex flex-wrap gap-2">
         <input type="email" className="input min-w-0 flex-1" placeholder="you@example.com" value={value} onChange={(e) => setValue(e.target.value)} autoComplete="email" aria-label="Email for daily reports" />
-        <button type="button" className="btn-primary" disabled={pending} onClick={() => start(async () => setMsg(await setMyEmail(value)))}>Save email</button>
-        <button type="button" className="btn-outline" disabled={pending || !email} onClick={() => start(async () => setMsg(await sendMeTestReport()))}>Send me one now</button>
+        <button type="button" className="btn-primary" disabled={pending} onClick={() => start(async () => { const r = await setMyEmail(value); setMsg(r); if (r.ok) setSaved(value.trim()); })}>Save email</button>
+        <button type="button" className="btn-outline" disabled={pending || !saved} title={saved ? undefined : "Save your email first"} onClick={() => start(async () => setMsg(await sendMeTestReport()))}>Send me one now</button>
       </div>
       <Flash msg={msg} />
     </section>
