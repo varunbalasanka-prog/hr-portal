@@ -13,6 +13,8 @@ export const metadata: Metadata = {
     description: "Apply online in 1 minute for jobs at our showrooms across South Tamil Nadu.",
     images: ["/balasanka_logo.png"], locale: "en_IN", type: "website", siteName: SITE_NAME,
   },
+  // Every ?branch=/?src=/?post= variant is the same form: point Google at one address.
+  alternates: { canonical: "/apply" },
 };
 
 type Props = { searchParams: Promise<{ branch?: string; src?: string; post?: string }> };

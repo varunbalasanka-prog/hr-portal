@@ -17,6 +17,7 @@ export default async function CareersPage() {
   // Each open post links to its own job page, which carries the Google for Jobs listing (none on this page).
   const pathOf = (branchId: string, post: string) => { const j = jobs?.find((x) => x.branch.id === branchId && x.post === post); return j ? jobPath(j) : null; };
   const towns = [...new Set((branches ?? []).map((b) => b.town))];
+  const jobCount = jobs?.length ?? 0;
   return (
     <main className="mx-auto max-w-4xl p-3 sm:p-6">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(siteSchema()).replace(/</g, "\\u003c") }} />
@@ -30,6 +31,31 @@ export default async function CareersPage() {
         {/* No general "Apply now" here: applicants pick a showroom below, so the form opens locked to it. */}
         <p className="mt-3 text-sm font-semibold">Choose a showroom below to apply. / விண்ணப்பிக்க கீழே ஒரு கிளையைத் தேர்ந்தெடுக்கவும்.</p>
       </header>
+      {/* Plain, unique text about the employer: Google had crawled this page but chose not to index it ("Crawled - currently
+          not indexed"), and a page that is only a list of buttons gives it little to keep. Facts here must stay true. */}
+      <section className="card mb-5 space-y-2 p-4 text-sm leading-relaxed sm:p-6">
+        <h2 className="text-lg font-bold">Jobs at Balasanka Group</h2>
+        <p>
+          Balasanka Group of Companies started in Theni in 1966 and today runs jewellery, watch and two-wheeler showrooms across South Tamil Nadu
+          {towns.length > 0 && <>, in {towns.join(", ")}</>}.
+          {jobCount > 0 && <> We have {jobCount} open {jobCount === 1 ? "job" : "jobs"} at {branches?.length ?? 0} showrooms right now.</>}
+        </p>
+        <p>
+          We hire for showroom sales (Executive Sales, Jewellery Consultant, Retail Sales Officer), store and floor management, cashier, reception,
+          customer care, and service and technical roles at our two-wheeler workshops. Freshers and experienced candidates can apply for most roles.
+          Full-time staff get PF and ESI as per government rules.
+        </p>
+        <p lang="ta" className="text-slate-700">
+          பாலசங்கா குழுமம் 1966-ல் தேனியில் தொடங்கப்பட்டது. தென் தமிழ்நாட்டில் நகை, கடிகாரம் மற்றும் இருசக்கர வாகன ஷோரூம்களில் வேலைவாய்ப்புகள் உள்ளன.
+        </p>
+        <h3 className="pt-1 font-bold">How to apply / விண்ணப்பிப்பது எப்படி</h3>
+        <ol className="ml-5 list-decimal">
+          <li>Pick a showroom and a job below. Each job has its own page with salary, address and duties.</li>
+          <li>Fill the short form in English or Tamil. It takes about 1 minute. You must be 18 or older.</li>
+          <li>The showroom&apos;s HR calls you for an interview.</li>
+        </ol>
+        <p className="text-xs text-slate-500">More about the group: <a className="underline" href="https://balasanka.in/">balasanka.in</a></p>
+      </section>
       {!branches && <p className="card p-6 text-center text-sm text-red-700">Could not load openings. Please refresh.</p>}
       {branches && branches.length === 0 && <p className="card p-6 text-center text-sm">No openings right now. Please check again later. / தற்போது காலியிடங்கள் இல்லை.</p>}
       {towns.map((town) => (
